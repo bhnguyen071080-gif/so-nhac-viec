@@ -201,6 +201,12 @@ input[type=text],input[type=number],input[type=date],input[type=time],input[type
 #cf p{margin:0;white-space:pre-line;line-height:1.5;font-size:15.5px}
 #cf .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #cf .b.no{background:var(--soft);color:inherit;border:1px solid var(--bd)}
+#ed{display:none;position:fixed;inset:0;z-index:25;background:rgba(10,16,40,.58);align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
+#ed.on{display:flex}
+#ed .box{width:100%;max-width:420px;margin:auto;background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:20px;display:grid;gap:14px;box-shadow:0 8px 0 rgba(0,0,0,.28),0 26px 40px -10px rgba(0,0,0,.55)}
+#ed h2{margin:0}
+#ed .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ed .b.no{background:var(--soft);color:inherit;border:1px solid var(--bd)}
 #toast{position:fixed;left:50%;width:max-content;bottom:calc(104px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);z-index:20;max-width:92vw;padding:13px 20px;border-radius:16px;background:#14213d;color:#fff;font-weight:600;box-shadow:0 5px 0 #070b18,0 14px 24px -6px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast.bad{background:#b02525;box-shadow:0 5px 0 #6e1313,0 14px 24px -6px rgba(0,0,0,.5)}
 .it.flash{animation:fl 1.6s ease-out}@keyframes fl{0%{box-shadow:0 0 0 4px var(--sig),0 4px 0 var(--edge)}100%{box-shadow:0 4px 0 var(--edge),var(--lift)}}
@@ -229,6 +235,7 @@ input[type=text],input[type=number],input[type=date],input[type=time],input[type
 </nav></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="cf" role="dialog" aria-modal="true"><div class="box"><p id="cfm"></p><div class="row"><button class="b no" id="cfn">Hủy</button><button class="b" id="cfy">Xác nhận</button></div></div></div>
+<div id="ed" role="dialog" aria-modal="true"><div class="box"><h2 id="edT"></h2><div class="form" id="edB"></div><div class="row"><button class="b no" id="edN">Hủy</button><button class="b" id="edY">Lưu thay đổi</button></div></div></div>
 <div id="lg"><div class="box"><h1>Sổ nhắc việc</h1><input type="text" id="lgE" placeholder="Email" autocomplete="username"><input type="password" id="lgP" placeholder="Mật khẩu" autocomplete="current-password"><button class="b" onclick="login()">Đăng nhập</button><div id="lerr" class="mu" style="color:var(--late)"></div></div></div>
 <script>
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0'),P=k=>k.split('-').map(Number);
@@ -295,7 +302,7 @@ const pr=PRN[x.pr]?x.pr:'T';tg.push('<span class="tag '+TC[pr]+'">'+PRN[pr]+(pr=
 if(x.o)tg.push('<span>PT: '+esc(x.o)+'</span>');
 if(x.rep&&x.rep!=='Không')tg.push('<span>lặp theo '+x.rep.toLowerCase()+'</span>');
 return '<div id="r'+x.id+'" class="it p'+pr+(x.done?' dn':'')+'"><label class="ck"><input type="checkbox" aria-label="Đánh dấu xong" '+(x.done?'checked':'')+' onchange="tog('+x.id+')"></label><div class="t"><b>'+esc(x.t)+'</b><div class="m">'+tg.join('')+'</div></div>'+
-(x.done?'':'<label class="ic" title="'+(x.due?'Đổi hạn chót':'Đặt hạn chót')+'" aria-label="Đổi hạn chót">✎<input type="date" value="'+(x.due||'')+'" onchange="chDue('+x.id+',this.value)"></label>')+
+(x.done?'':'<button class="ic" aria-label="Sửa nội dung" title="Sửa nội dung" onclick="editT('+x.id+')">✎</button><label class="ic" title="'+(x.due?'Đổi hạn chót':'Đặt hạn chót')+'" aria-label="Đổi hạn chót">📅<input type="date" value="'+(x.due||'')+'" onchange="chDue('+x.id+',this.value)"></label>')+
 '<button class="ic del" aria-label="Xóa việc" onclick="delT('+x.id+')">✕</button></div>'}
 function lunRow(e,k){const l=lun(k),pr=PRN[e.pr]?e.pr:'Q';return '<div class="it lunar p'+pr+'"><span class="mk">☾</span><div class="t"><b>'+esc(e.t)+'</b><div class="m"><span class="tag n">Âm lịch '+l.d+'/'+l.m+'</span><span class="tag '+TC[pr]+'">'+PRN[pr]+(pr==='T'?'':' · '+(e.g||'07:30'))+'</span></div></div></div>'}
 const grp=(c,t,items)=>items.length?'<section class="grp '+c+'"><h3><span>'+t+'</span><em>'+items.length+'</em></h3><ul>'+items.map(i=>'<li>'+i+'</li>').join('')+'</ul></section>':'';
@@ -334,7 +341,7 @@ function renderLunar(){const y=view.getFullYear(),m=view.getMonth(),f=new Date(y
 for(let i=0;i<42;i++){const k=K(new Date(y,m,1-off+i)),l=lun(k),o=P(k)[1]-1!==m,ev=lunOn(k).length||S.tasks.some(x=>!x.done&&x.due===k);
 g+='<button class="d'+(o?' o':'')+(k===t?' t':'')+(k===sel?' s':'')+(l.d===1?' m':'')+'" aria-label="'+fm(k,1)+', âm lịch '+l.d+'/'+l.m+'" onclick="pick(\''+k+'\')">'+P(k)[2]+'<i>'+(l.d===1?l.d+'/'+l.m:l.d)+'</i>'+(ev?'<u></u>':'')+'</button>'}
 const sl2=lun(sel),ev=lunOn(sel),tk=S.tasks.filter(x=>!x.done&&x.due===sel);
-const eit=e=>{const pr=PRN[e.pr]?e.pr:'Q';return '<div class="it lunar p'+pr+'"><span class="mk">☾</span><div class="t"><b>'+esc(e.t)+'</b><div class="m"><span class="tag n">'+e.d+(e.m?'/'+e.m:' hằng tháng')+' âm</span>'+(e.p?'<span class="tag w">Cần xác nhận · chưa được nhắc</span>':'<span>kế tiếp '+fm(nextOcc(e),1)+'</span>')+'<span>báo trước '+e.b+' ngày</span><span class="tag '+TC[pr]+'">'+PRN[pr]+'</span></div></div>'+(e.p?'<button class="b alt" onclick="okL('+e.id+')">Xác nhận</button>':'')+'<button class="ic del" aria-label="Xóa" onclick="delL('+e.id+')">✕</button></div>'};
+const eit=e=>{const pr=PRN[e.pr]?e.pr:'Q';return '<div class="it lunar p'+pr+'"><span class="mk">☾</span><div class="t"><b>'+esc(e.t)+'</b><div class="m"><span class="tag n">'+e.d+(e.m?'/'+e.m:' hằng tháng')+' âm</span>'+(e.p?'<span class="tag w">Cần xác nhận · chưa được nhắc</span>':'<span>kế tiếp '+fm(nextOcc(e),1)+'</span>')+'<span>báo trước '+e.b+' ngày</span><span class="tag '+TC[pr]+'">'+PRN[pr]+'</span></div></div>'+(e.p?'<button class="b alt" onclick="okL('+e.id+')">Xác nhận</button>':'')+'<button class="ic" aria-label="Sửa" title="Sửa" onclick="editL('+e.id+')">✎</button><button class="ic del" aria-label="Xóa" onclick="delL('+e.id+')">✕</button></div>'};
 $('#p2').innerHTML='<div class="nav"><button aria-label="Tháng trước" onclick="mv(-1)">‹</button><b>Tháng '+(m+1)+'/'+y+'</b><button aria-label="Tháng sau" onclick="mv(1)">›</button></div><div class="cal">'+g+'</div>'+
 '<section class="grp lun pick"><h3><span>'+fm(sel,1)+' = '+sl2.d+'/'+sl2.m+(sl2.leap?' nhuận':'')+' âm lịch, năm '+cc(sl2.y)+'</span></h3>'+(ev.length||tk.length?'<ul>'+ev.map(e=>'<li>'+esc(e.t)+'</li>').join('')+tk.map(x=>'<li>'+esc(x.t)+' <span class="mu">(việc)</span></li>').join('')+'</ul>':'<ul><li class="mu">Không có việc.</li></ul>')+'</section>'+
 '<h2>Thêm ngày âm lịch</h2><div class="form"><label class="f">Tên<input type="text" id="lt" placeholder="Ví dụ: Giỗ ông nội"></label><div class="two"><label class="f">Ngày âm<input type="number" id="ld" min="1" max="30" inputmode="numeric"></label><label class="f">Tháng âm (0 = mọi tháng)<input type="number" id="lm" min="0" max="12" inputmode="numeric" value="0"></label></div>'+
@@ -354,6 +361,39 @@ if(!await ask(msg)){render();return}x.due=d;save();render();toast('Đã đổi h
 async function delT(id){const x=S.tasks.find(a=>a.id===id);if(!await ask('Hành động: xóa việc "'+x.t+'". Việc sẽ mất khỏi danh sách và lịch nhắc, không hoàn tác. Xác nhận xóa?'))return;S.tasks=S.tasks.filter(a=>a.id!==id);save();render();toast('Đã xóa: '+x.t)}
 async function addL(){const t=$('#lt').value.trim(),d=+$('#ld').value,m=+$('#lm').value||0;if(!t){toast('Nhập tên ngày âm lịch trước',1);$('#lt').focus();return}if(d<1||d>30||m<0||m>12){toast('Ngày âm phải từ 1 đến 30, tháng từ 0 đến 12',1);return}if(!await ask('Thêm việc âm lịch "'+t+'" vào ngày '+d+(m?'/'+m:' hằng tháng')+' âm lịch, nhắc trước '+$('#lb').value+' ngày.'+(d===30?' Lưu ý: tháng thiếu không có ngày 30, hệ thống sẽ nhắc vào ngày 29.':'')+' Xác nhận lưu?'))return;S.lunar.push({id:nid(),t,d,m,b:+$('#lb').value,pr:rv('lpv'),g:$('#lhg').value||'07:30'});save();render();setTab(2);toast('Đã thêm ngày âm lịch: '+t)}
 async function okL(id){const x=S.lunar.find(a=>a.id===id);if(!await ask('Xác nhận "'+x.t+'" ('+x.d+(x.m?'/'+x.m:' hằng tháng')+' âm lịch) là ngày chính thức, bắt đầu được nhắc trước '+x.b+' ngày?'))return;delete x.p;save();render()}
+/* ---- sửa nội dung ---- */
+function openEd(title,html){return new Promise(r=>{const e=$('#ed');$('#edT').textContent=title;if(html!==null)$('#edB').innerHTML=html;e.className='on';const d=v=>{e.className='';$('#edY').onclick=$('#edN').onclick=null;r(v)};$('#edY').onclick=()=>d(true);$('#edN').onclick=()=>d(false)})}
+const AB={0:'Đúng ngày',1:'Trước 1 ngày',2:'Trước 2 ngày'};
+async function editL(id){const x=S.lunar.find(a=>a.id===id);if(!x)return;const pr=PRN[x.pr]?x.pr:'Q';
+const html='<label class="f">Tên<input type="text" id="el_t" value="'+esc(x.t)+'"></label><div class="two"><label class="f">Ngày âm<input type="number" id="el_d" min="1" max="30" inputmode="numeric" value="'+x.d+'"></label><label class="f">Tháng âm (0 = mọi tháng)<input type="number" id="el_m" min="0" max="12" inputmode="numeric" value="'+(x.m||0)+'"></label></div>'+
+'<div class="two"><label class="f">Báo trước<select id="el_b"><option value="0"'+(x.b===0?' selected':'')+'>Đúng ngày</option><option value="1"'+(x.b===1?' selected':'')+'>Trước 1 ngày</option><option value="2"'+(x.b===2?' selected':'')+'>Trước 2 ngày</option></select></label><label class="f">Giờ nhắc<input type="time" id="el_g" value="'+(x.g||'07:30')+'"></label></div>'+seg('epv','l',pr);
+let h=html;for(;;){if(!await openEd('Sửa ngày âm lịch',h))return;h=null;
+const t=$('#el_t').value.trim(),d=+$('#el_d').value,m=+$('#el_m').value||0,b=+$('#el_b').value,g=$('#el_g').value||'07:30',p=rv('epv');
+if(!t){toast('Nhập tên trước khi lưu',1);continue}
+if(!(d>=1&&d<=30)||m<0||m>12){toast('Ngày âm phải từ 1 đến 30, tháng từ 0 đến 12',1);continue}
+const ch=[];if(t!==x.t)ch.push('Tên: '+x.t+' → '+t);
+if(d!==x.d||m!==(x.m||0))ch.push('Ngày âm: '+x.d+(x.m?'/'+x.m:' hằng tháng')+' → '+d+(m?'/'+m:' hằng tháng'));
+if(b!==x.b)ch.push('Báo trước: '+AB[x.b]+' → '+AB[b]);
+if(g!==(x.g||'07:30'))ch.push('Giờ nhắc: '+(x.g||'07:30')+' → '+g);
+if(p!==pr)ch.push('Mức nhắc: '+PRN[pr]+' → '+PRN[p]);
+if(!ch.length){toast('Không có gì thay đổi');return}
+if(!await ask('Hành động: sửa ngày âm lịch "'+x.t+'"\nDữ liệu đổi:\n'+ch.join('\n')+'\nẢnh hưởng: nhắc việc, chuông và Google Calendar sẽ theo nội dung mới.'+(d===30?'\nLưu ý: tháng thiếu không có ngày 30, hệ thống sẽ nhắc vào ngày 29.':'')+'\nXác nhận lưu?'))continue;
+x.t=t;x.d=d;x.m=m;x.b=b;x.g=g;x.pr=p;save();render();toast('Đã sửa: '+t);return}}
+async function editT(id){const x=S.tasks.find(a=>a.id===id);if(!x)return;const pr=PRN[x.pr]?x.pr:'T',rp=x.rep||'Không';
+const html='<label class="f">Tên việc<input type="text" id="et_t" value="'+esc(x.t)+'"></label><div class="two"><label class="f">Hạn chót<input type="date" id="et_d" value="'+(x.due||'')+'"></label><label class="f">Người phụ trách<input type="text" id="et_o" value="'+esc(x.o||'')+'"></label></div>'+
+'<div class="two"><label class="f">Giờ nhắc<input type="time" id="et_g" value="'+(x.g||'07:30')+'"></label><label class="f">Lặp lại<select id="et_r">'+['Không','Ngày','Tuần','Tháng'].map(o=>'<option'+(o===rp?' selected':'')+'>'+o+'</option>').join('')+'</select></label></div>'+seg('epv','',pr);
+let h=html;for(;;){if(!await openEd('Sửa việc',h))return;h=null;
+const t=$('#et_t').value.trim(),d=$('#et_d').value,o=$('#et_o').value.trim(),g=$('#et_g').value||'07:30',r=$('#et_r').value,p=rv('epv');
+if(!t){toast('Nhập tên việc trước khi lưu',1);continue}
+const ch=[];if(t!==x.t)ch.push('Tên: '+x.t+' → '+t);
+if(d!==(x.due||''))ch.push('Hạn chót: '+(x.due?fm(x.due,1):'chưa có')+' → '+(d?fm(d,1):'chưa có'));
+if(o!==(x.o||''))ch.push('Phụ trách: '+(x.o||'trống')+' → '+(o||'trống'));
+if(g!==(x.g||'07:30'))ch.push('Giờ nhắc: '+(x.g||'07:30')+' → '+g);
+if(r!==rp)ch.push('Lặp lại: '+rp+' → '+r);
+if(p!==pr)ch.push('Mức nhắc: '+PRN[pr]+' → '+PRN[p]);
+if(!ch.length){toast('Không có gì thay đổi');return}
+if(!await ask('Hành động: sửa việc "'+x.t+'"\nDữ liệu đổi:\n'+ch.join('\n')+'\nẢnh hưởng: nhắc việc, chuông và Google Calendar sẽ theo nội dung mới. Xác nhận lưu?'))continue;
+x.t=t;x.due=d;x.o=o;x.g=g;x.rep=r;x.pr=p;save();render();toast('Đã sửa: '+t);showRow(x.id);return}}
 async function delL(id){const x=S.lunar.find(a=>a.id===id);if(!await ask('Hành động: xóa ngày "'+x.t+'" khỏi lịch âm. Lịch nhắc của ngày này sẽ mất. Xác nhận xóa?'))return;S.lunar=S.lunar.filter(a=>a.id!==id);save();render()}
 function pick(k){sel=k;renderLunar()}
 function mv(n){view=new Date(view.getFullYear(),view.getMonth()+n,1);renderLunar()}
